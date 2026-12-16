@@ -7,6 +7,15 @@ const PICHUS_CONTACT = {
   facebook: "https://www.facebook.com/profile.php?id=61591234725969",
 };
 
+// ====== SNOWFALL EFFECT ======
+  const canvas = document.getElementById("snowfall");
+  const ctx = canvas ? canvas.getContext("2d") : null;
+  const reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+  let prefersReduced = reducedMotionQuery.matches;
+  let flakes = [];
+  let animationId = null;
+  let isSnowing = false;
+
 // ====== CONTACT LINKS ======
 
 function buildWhatsAppUrl(phoneNumber, message) {
@@ -225,3 +234,88 @@ function initPichus() {
 }
 
 document.addEventListener("DOMContentLoaded", initPichus);
+
+
+
+function resizeCanvas() {
+  if (!canvas || !ctx) return;
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = window.innerWidth * dpr;
+  canvas.height = window.innerHeight * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+
+function createFlake() {
+  return {
+    x: Math.random() * window.innerWidth,
+    y: -10,
+    radius: Math.random() * 3 + 1,
+    speed: Math.random() * 1 + 0.5,
+    opacity: Math.random() * 0.6 + 0.4
+  };
+}
+
+function update() {
+  if (!isSnowing) return;
+  ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+
+  if (flakes.length < 80 && Math.random() > 0.95) {
+    flakes.push(createFlake());
+  }
+
+  flakes = flakes.filter(function (f) {
+    f.y += f.speed;
+    ctx.beginPath();
+    ctx.arc(f.x, f.y, f.radius, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(255, 255, 255, " + f.opacity + ")";
+    ctx.fill();
+    return f.y < window.innerHeight + 10;
+  });
+
+  animationId = requestAnimationFrame(update);
+}
+
+function startLoop() {
+  if (isSnowing) return;
+  isSnowing = true;
+  update();
+}
+
+function stopLoop() {
+  isSnowing = false;
+  cancelAnimationFrame(animationId);
+  animationId = null;
+  if (ctx) ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+}
+
+function startSnowfall() {
+  if (!canvas || !ctx) return;
+  resizeCanvas();
+  window.addEventListener("resize", resizeCanvas);
+  if (!prefersReduced && !document.hidden) startLoop();
+}
+
+document.addEventListener("DOMContentLoaded", startSnowfall);
+
+function handleReducedMotionChange(event) {
+  prefersReduced = event.matches;
+  if (prefersReduced) {
+    stopLoop();
+  } else if (!document.hidden) {
+    startLoop();
+  }
+}
+
+if (typeof reducedMotionQuery.addEventListener === "function") {
+  reducedMotionQuery.addEventListener("change", handleReducedMotionChange);
+} else if (typeof reducedMotionQuery.addListener === "function") {
+  reducedMotionQuery.addListener(handleReducedMotionChange);
+}
+
+document.addEventListener("visibilitychange", function () {
+  if (document.hidden) {
+    stopLoop();
+  } else if (!prefersReduced) {
+    startLoop();
+  }
+});
